@@ -1,0 +1,7 @@
+streamlit
+pdfplumber
+PyMuPDF
+groq
+python-dotenv
+jinja2
+weasyprint
