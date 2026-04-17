@@ -1,7 +1,7 @@
 import streamlit as st
 import tempfile
 import os
-from extractor import extract_all
+from extractor import extract_pages, pages_to_full_text
 from llm_processor import generate_ddr
 from report_builder import build_report
 
@@ -26,14 +26,17 @@ if st.button("Generate DDR", disabled=not (inspection_file and thermal_file)):
             f2.write(thermal_file.read())
             therm_path = f2.name
 
-        insp_data = extract_all(insp_path)
-        therm_data = extract_all(therm_path)
+        insp_pages = extract_pages(insp_path)
+        therm_pages = extract_pages(therm_path)
+
+        insp_text = pages_to_full_text(insp_pages)
+        therm_text = pages_to_full_text(therm_pages)
 
     with st.spinner("Generating DDR with AI..."):
-        ddr = generate_ddr(insp_data["text"], therm_data["text"])
+        ddr = generate_ddr(insp_text, therm_text)
 
     with st.spinner("Building report..."):
-        html_report = build_report(ddr, insp_data["images"], therm_data["images"])
+        html_report = build_report(ddr, insp_pages, therm_pages)
 
     # cleanup temp files
     os.unlink(insp_path)

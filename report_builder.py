@@ -113,35 +113,46 @@ HTML_TEMPLATE = """
 """
 
 
-def assign_images_to_observations(observations: list, inspection_images: list, thermal_images: list) -> list:
+def assign_images_by_page(observations: list, insp_pages: list, therm_pages: list) -> list:
     """
-    Heuristic: distribute images across observations by order.
-    Inspection images → Inspection/Both sourced observations
-    Thermal images → Thermal/Both sourced observations
-    Each image assigned to at most one observation.
+    For each observation, find images from the pages the LLM cited.
+    insp_pages and therm_pages are the output of extract_pages().
     """
-    insp_imgs = list(inspection_images)
-    therm_imgs = list(thermal_images)
+    # build lookup: page_num -> images
+    insp_lookup = {p["page_num"]: p["images"] for p in insp_pages}
+    therm_lookup = {p["page_num"]: p["images"] for p in therm_pages}
 
     for obs in observations:
         obs["images"] = []
+        source_pages = obs.get("source_pages", [])
         source = obs.get("source", "")
-        if source in ("Inspection", "Both") and insp_imgs:
-            obs["images"].append(insp_imgs.pop(0))
-        if source in ("Thermal", "Both") and therm_imgs:
-            obs["images"].append(therm_imgs.pop(0))
+
+        for pg in source_pages:
+            if source in ("Inspection", "Both"):
+                obs["images"].extend(insp_lookup.get(pg, []))
+            if source in ("Thermal", "Both"):
+                obs["images"].extend(therm_lookup.get(pg, []))
+
+        # deduplicate by image id
+        seen = set()
+        deduped = []
+        for img in obs["images"]:
+            if img["id"] not in seen:
+                seen.add(img["id"])
+                deduped.append(img)
+        obs["images"] = deduped
 
     return observations
 
 
-def build_report(ddr: dict, inspection_images: list, thermal_images: list) -> str:
+def build_report(ddr: dict, insp_pages: list, therm_pages: list) -> str:
     """Render the final HTML report string."""
 
     # attach images to observations
-    ddr["area_wise_observations"] = assign_images_to_observations(
+    ddr["area_wise_observations"] = assign_images_by_page(
         ddr.get("area_wise_observations", []),
-        inspection_images,
-        thermal_images
+        insp_pages,
+        therm_pages
     )
 
     template = Template(HTML_TEMPLATE)

@@ -9,29 +9,30 @@ client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
 DDR_SCHEMA = """
 {
-  "property_issue_summary": "string — 2-4 sentence overview of the property condition",
+  "property_issue_summary": "string",
   "area_wise_observations": [
     {
-      "area": "string — area/room/zone name",
-      "observation": "string — what was observed",
+      "area": "string",
+      "observation": "string",
       "severity": "Low | Medium | High | Critical",
-      "source": "Inspection | Thermal | Both"
+      "source": "Inspection | Thermal | Both",
+      "source_pages": [1, 3]  // page numbers from [PAGE N] markers where this was found
     }
   ],
-  "probable_root_cause": "string — likely causes behind the issues found",
+  "probable_root_cause": "string",
   "severity_assessment": {
     "overall_severity": "Low | Medium | High | Critical",
-    "reasoning": "string — explain why this severity level was assigned"
+    "reasoning": "string"
   },
   "recommended_actions": [
     {
-      "action": "string — what should be done",
+      "action": "string",
       "priority": "Immediate | Short-term | Long-term",
-      "area": "string — which area this applies to"
+      "area": "string"
     }
   ],
-  "additional_notes": "string — any other relevant observations or context",
-  "missing_or_unclear": "string — explicitly list missing info, or write 'None' if complete"
+  "additional_notes": "string",
+  "missing_or_unclear": "string"
 }
 """
 
@@ -53,19 +54,20 @@ def generate_ddr(inspection_text: str, thermal_text: str) -> dict:
     Send both document texts to the LLM and get structured DDR JSON back.
     """
     user_prompt = f"""
-Below are two inspection documents. Read both carefully and generate a DDR report.
+    Below are two inspection documents. Each page is marked with [PAGE N].
+    When referencing an observation, record which page numbers it came from in source_pages.
 
-=== INSPECTION REPORT ===
-{inspection_text[:6000]}
+    === INSPECTION REPORT ===
+    {inspection_text[:6000]}
 
-=== THERMAL REPORT ===
-{thermal_text[:6000]}
+    === THERMAL REPORT ===
+    {thermal_text[:6000]}
 
-Generate a JSON report matching this schema exactly:
-{DDR_SCHEMA}
+    Generate a JSON report matching this schema exactly:
+    {DDR_SCHEMA}
 
-Remember: Only include facts from the documents above. No invented content.
-"""
+    Remember: Only include facts from the documents above. No invented content.
+    """
 
     response = client.chat.completions.create(
         model="llama-3.1-8b-instant",
